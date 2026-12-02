@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -8,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/location_permission_helper.dart';
 import '../../../core/services/socket_service.dart';
 import '../../../core/network/api_service.dart';
 import '../../../core/services/storage_service.dart';
@@ -156,16 +158,26 @@ class _TripOngoingScreenState extends State<TripOngoingScreen> {
 
   Future<void> _openExternalNavigation() async {
     final target = (_step == RideProgressStep.inProgress) ? _dropPos : _pickupPos;
-    final navUri = Uri.parse('google.navigation:q=${target.latitude},${target.longitude}&mode=d');
-    final webUri = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${target.latitude},${target.longitude}');
+    final lat = target.latitude;
+    final lng = target.longitude;
 
     try {
-      if (await canLaunchUrl(navUri)) {
-        await launchUrl(navUri, mode: LaunchMode.externalApplication);
-      } else if (await canLaunchUrl(webUri)) {
-        await launchUrl(webUri, mode: LaunchMode.externalApplication);
+      if (Platform.isIOS) {
+        final googleIosUri = Uri.parse('comgooglemaps://?daddr=$lat,$lng&directionsmode=driving');
+        final appleMapsUri = Uri.parse('https://maps.apple.com/?daddr=$lat,$lng&dirflg=d');
+        final launchedGoogle = await launchUrl(googleIosUri, mode: LaunchMode.externalApplication)
+            .catchError((_) => false);
+        if (!launchedGoogle) {
+          await launchUrl(appleMapsUri, mode: LaunchMode.externalApplication);
+        }
       } else {
-        await launchUrl(webUri, mode: LaunchMode.platformDefault);
+        final googleNavUri = Uri.parse('google.navigation:q=$lat,$lng&mode=d');
+        final googleWebUri = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving');
+        final launchedNav = await launchUrl(googleNavUri, mode: LaunchMode.externalApplication)
+            .catchError((_) => false);
+        if (!launchedNav) {
+          await launchUrl(googleWebUri, mode: LaunchMode.externalApplication);
+        }
       }
     } catch (e) {
       debugPrint('[Navigation] launch error: $e');
@@ -229,11 +241,10 @@ class _TripOngoingScreenState extends State<TripOngoingScreen> {
 
   void _startLiveGpsTracking() async {
     try {
-      LocationPermission perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
-      if (perm == LocationPermission.deniedForever) {
+      final LocationPermission perm =
+          await LocationPermissionHelper.requestWithDisclosure(context);
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
         // fallback to pickup location
         if (mounted) {
           setState(() {

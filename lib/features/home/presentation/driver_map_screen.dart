@@ -7,6 +7,7 @@ import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/location_permission_helper.dart';
 import '../../../../core/services/socket_service.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../core/services/storage_service.dart';
@@ -321,12 +322,13 @@ class _DriverMapScreenState extends State<DriverMapScreen> {
 
 
   Future<void> _startRealGPS() async {
-    // Request permission
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
+    // Request permission with prominent disclosure
+    final LocationPermission permission =
+        await LocationPermissionHelper.requestWithDisclosure(context);
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      return;
     }
-    if (permission == LocationPermission.deniedForever) return;
 
     // Get initial position fast
     try {

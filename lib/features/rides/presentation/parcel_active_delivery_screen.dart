@@ -7,6 +7,7 @@ import 'package:animate_do/animate_do.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/location_permission_helper.dart';
 
 enum ParcelDeliveryStep { pickingUp, inTransit, delivered }
 
@@ -40,10 +41,11 @@ class _ParcelActiveDeliveryScreenState extends State<ParcelActiveDeliveryScreen>
 
   void _initGps() async {
     try {
-      LocationPermission perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.deniedForever) {
-        setState(() => _gpsReady = true);
+      final LocationPermission perm =
+          await LocationPermissionHelper.requestWithDisclosure(context);
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        if (mounted) setState(() => _gpsReady = true);
         return;
       }
 
