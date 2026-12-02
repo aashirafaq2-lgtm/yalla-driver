@@ -25,7 +25,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
 
   bool _isLoading = false;
 
-  String get _otp => _controllers.map((c) => c.text).join();
+  String get _otp => _controllers[0].text.trim();
   String get _phone => widget.phone ?? '';
 
   @override
@@ -319,20 +319,48 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
                                       textAlign: TextAlign.center,
                                     ),
                                     const SizedBox(height: 30),
-                                    // OTP Boxes
+                                    // Single Rounded OTP Input Box
                                     Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                        children: List.generate(_otpLength, (i) {
-                                          return _OtpBox(
-                                            controller: _controllers[i],
-                                            focusNode: _focusNodes[i],
-                                            onChanged: (val) => _onOtpChanged(val, i),
-                                            onKeyEvent: (node, event) =>
-                                                _onKeyEvent(node, event, i),
-                                          );
-                                        }),
+                                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                                      child: TextField(
+                                        controller: _controllers[0],
+                                        focusNode: _focusNodes[0],
+                                        keyboardType: TextInputType.number,
+                                        textAlign: TextAlign.center,
+                                        maxLength: _otpLength,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                        ],
+                                        style: const TextStyle(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 6,
+                                          color: Colors.black87,
+                                        ),
+                                        decoration: InputDecoration(
+                                          counterText: '',
+                                          hintText: 'Enter 4-digit code',
+                                          hintStyle: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.normal,
+                                            letterSpacing: 0,
+                                            color: Colors.black38,
+                                          ),
+                                          contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(16),
+                                            borderSide: const BorderSide(color: AppColors.primaryOrange, width: 1.8),
+                                          ),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(16),
+                                            borderSide: const BorderSide(color: AppColors.primaryOrange, width: 2.2),
+                                          ),
+                                        ),
+                                        onChanged: (val) {
+                                          if (val.length == _otpLength) {
+                                            _dismissKeyboard();
+                                          }
+                                        },
                                       ),
                                     ),
                                     const SizedBox(height: 16),
