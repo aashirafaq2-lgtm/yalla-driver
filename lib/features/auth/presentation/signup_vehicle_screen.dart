@@ -305,7 +305,7 @@ class _SignUpVehicleScreenState extends State<SignUpVehicleScreen> {
             hintText: locale.tr('car_name_hint'),
             controller: _vehicleNameController,
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9 ]')),
+              FilteringTextInputFormatter.allow(RegExp(r'[\u0600-\u06FFa-zA-Z0-9\s]')),
             ],
           ),
           
@@ -353,7 +353,7 @@ class _SignUpVehicleScreenState extends State<SignUpVehicleScreen> {
             hintText: locale.tr('car_number_hint'),
             controller: _carNumberController,
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9\- ]')),
+              FilteringTextInputFormatter.allow(RegExp(r'[\u0600-\u06FFa-zA-Z0-9\-\s]')),
             ],
           ),
 

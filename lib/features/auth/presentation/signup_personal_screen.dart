@@ -300,7 +300,7 @@ class _SignUpPersonalScreenState extends State<SignUpPersonalScreen> {
             hintText: locale.tr('full_name'),
             controller: _nameController,
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z ]"))
+              FilteringTextInputFormatter.allow(RegExp(r"[\u0600-\u06FFa-zA-Z\s]"))
             ],
           ),
 

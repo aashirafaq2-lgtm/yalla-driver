@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/utils/iraq_city_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
@@ -101,12 +102,27 @@ class _AvailableTripsScreenState extends State<AvailableTripsScreen> {
                 _tripsList = filtered.map<Map<String, dynamic>>((r) {
                   final passenger = r['passenger'] ?? {};
                   final name = '${passenger['firstName'] ?? ''} ${passenger['lastName'] ?? ''}'.trim();
+                  final isAr = mounted && Localizations.localeOf(context).languageCode == 'ar';
+                  final pLat = double.tryParse(r['pickupLat']?.toString() ?? '');
+                  final pLng = double.tryParse(r['pickupLng']?.toString() ?? '');
+                  final dLat = double.tryParse(r['dropLat']?.toString() ?? '');
+                  final dLng = double.tryParse(r['dropLng']?.toString() ?? '');
                   return {
                     'id': r['id']?.toString() ?? '',
                     'name': name.isNotEmpty ? name : 'Passenger',
                     'phone': passenger['phone'] ?? '0770 123 4567',
-                    'from': r['pickupName'] ?? 'Kirkuk',
-                    'to': r['dropName'] ?? 'Mosul',
+                    'from': IraqCityHelper.formatLocationWithCity(
+                      rawLabel: r['pickupName']?.toString() ?? 'Kirkuk',
+                      lat: pLat,
+                      lng: pLng,
+                      isArabic: isAr,
+                    ),
+                    'to': IraqCityHelper.formatLocationWithCity(
+                      rawLabel: r['dropName']?.toString() ?? 'Mosul',
+                      lat: dLat,
+                      lng: dLng,
+                      isArabic: isAr,
+                    ),
                     'date': _fmtDate(r['requestedAt'] ?? r['createdAt']),
                     'time': _fmtTime(r['requestedAt'] ?? r['createdAt']),
                     'price': _fmtPrice(r['finalPrice'] ?? r['estimatedPrice']),

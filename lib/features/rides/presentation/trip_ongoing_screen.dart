@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/utils/iraq_city_helper.dart';
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -967,8 +968,18 @@ class _TripOngoingScreenState extends State<TripOngoingScreen> {
     final isArabic = locale.isArabic;
 
     final name = widget.tripData['name'] ?? (isArabic ? 'الراكب' : 'Passenger');
-    final from = widget.tripData['from'] ?? 'Pickup';
-    final to = widget.tripData['to'] ?? 'Destination';
+    final from = IraqCityHelper.formatLocationWithCity(
+      rawLabel: (widget.tripData['from'] ?? 'Pickup').toString(),
+      lat: _pickupPos.latitude,
+      lng: _pickupPos.longitude,
+      isArabic: isArabic,
+    );
+    final to = IraqCityHelper.formatLocationWithCity(
+      rawLabel: (widget.tripData['to'] ?? 'Destination').toString(),
+      lat: _dropPos.latitude,
+      lng: _dropPos.longitude,
+      isArabic: isArabic,
+    );
     final price = widget.tripData['price'] ?? '10,000 IQD';
     final phone = widget.tripData['phone'] ?? '07700000000';
     final rideId = (widget.tripData['id'] ?? widget.tripData['rideId'] ?? 'active_ride').toString();
