@@ -15,9 +15,9 @@ workflows:
       - name: Get Flutter packages
         script: |
           flutter packages pub get
-      - name: Install CocoaPods
+      - name: Build Flutter iOS (no-codesign)
         script: |
-          find . -name "Podfile" -execdir pod install \;
+          flutter build ios --release --no-codesign --build-name=2.3.6 --build-number=32
       - name: Set up code signing
         script: |
           keychain initialize
@@ -27,10 +27,12 @@ workflows:
             --create \
             --certificate-key=@file:/tmp/cert_key.pem
           keychain add-certificates
-          xcode-project use-profiles
-      - name: Build Flutter IPA
+          xcode-project use-profiles --project ios/Runner.xcodeproj
+      - name: Build signed IPA
         script: |
-          flutter build ipa --release --build-name=2.3.6 --build-number=32 --export-options-plist=/Users/builder/export_options.plist
+          xcode-project build-ipa \
+            --workspace ios/Runner.xcworkspace \
+            --scheme Runner
     publishing:
       app_store_connect:
         auth: integration
