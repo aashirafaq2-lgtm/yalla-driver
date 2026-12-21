@@ -28,6 +28,108 @@ class _SignInScreenState extends State<SignInScreen> {
 
   void _dismissKeyboard() => FocusScope.of(context).unfocus();
 
+  void _showNoAccountDialog(bool isArabic) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 76,
+                height: 70,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Center(
+                      child: Icon(
+                        Icons.person_outline_rounded,
+                        size: 58,
+                        color: AppColors.primaryOrange,
+                      ),
+                    ),
+                    Positioned(
+                      right: 6,
+                      bottom: 4,
+                      child: Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF6B57),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                isArabic ? 'ليس لديك حساب' : "You don't have an account",
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.black,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                isArabic
+                    ? 'يرجى إنشاء حساب للمتابعة.'
+                    : 'Please create an account\nto continue.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  color: Colors.black54,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryOrange,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    Navigator.pushNamed(context, '/signup_personal');
+                  },
+                  child: Text(
+                    isArabic ? 'إنشاء حساب' : 'Sign Up',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _requestOtp(bool isArabic) async {
     _dismissKeyboard();
     String raw = _phoneController.text.trim();
@@ -68,31 +170,26 @@ class _SignInScreenState extends State<SignInScreen> {
       }
     } catch (e) {
       if (mounted) {
+        if (e is DioException &&
+            (e.response?.statusCode == 404 ||
+                e.response?.statusCode == 403 ||
+                (e.response?.data is Map &&
+                    e.response?.data['code'] == 'USER_NOT_FOUND'))) {
+          _showNoAccountDialog(isArabic);
+          return;
+        }
         String msg = isArabic
             ? 'فشل إرسال الرمز. يرجى المحاولة مجدداً.'
             : 'Failed to request OTP. Please try again.';
-        if (e is DioException) {
-          if (e.response?.statusCode == 403) {
-            msg = isArabic
-                ? 'حسابك غير مسجل. يرجى إنشاء حساب أولاً!'
-                : 'Driver account not registered yet. Please sign up first!';
-          } else if (e.response?.data != null &&
-              e.response?.data['error'] != null) {
-            msg = e.response?.data['error'].toString() ?? msg;
-          }
+        if (e is DioException &&
+            e.response?.data != null &&
+            e.response?.data['error'] != null) {
+          msg = e.response?.data['error'].toString() ?? msg;
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(msg),
             backgroundColor: Colors.redAccent,
-            action: e is DioException && e.response?.statusCode == 403
-                ? SnackBarAction(
-                    label: isArabic ? 'إنشاء حساب' : 'Sign Up',
-                    textColor: Colors.white,
-                    onPressed: () =>
-                        Navigator.pushNamed(context, '/signup_personal'),
-                  )
-                : null,
           ),
         );
       }

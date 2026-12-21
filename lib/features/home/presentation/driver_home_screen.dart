@@ -10,6 +10,8 @@ import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/providers/driver_locale_provider.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/services/socket_service.dart';
+import '../../../../core/services/notification_service.dart';
 
 import '../../rides/presentation/available_trips_screen.dart';
 import '../../rides/presentation/schedule_trips_hub_screen.dart';
@@ -24,7 +26,7 @@ class DriverHomeScreen extends StatefulWidget {
   State<DriverHomeScreen> createState() => _DriverHomeScreenState();
 }
 
-class _DriverHomeScreenState extends State<DriverHomeScreen> {
+class _DriverHomeScreenState extends State<DriverHomeScreen> with WidgetsBindingObserver {
   int _selectedIndex = 0;
 
   final List<Widget> _pages = [
@@ -35,7 +37,40 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkActiveRide();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncConnectionAndToken());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncConnectionAndToken();
+      _checkActiveRide();
+    }
+  }
+
+  Future<void> _syncConnectionAndToken() async {
+    try {
+      if (!mounted) return;
+      final socket = Provider.of<SocketService>(context, listen: false);
+      socket.ensureConnected();
+
+      final storage = Provider.of<StorageService>(context, listen: false);
+      final api = Provider.of<ApiService>(context, listen: false);
+      final token = await storage.getToken();
+      if (token != null && token.isNotEmpty) {
+        await NotificationService.syncDeviceToken(api, token);
+      }
+    } catch (e) {
+      debugPrint('[DriverHome] Connection/FCM sync note: $e');
+    }
   }
 
   Future<void> _checkActiveRide() async {

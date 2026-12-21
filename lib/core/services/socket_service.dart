@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../services/storage_service.dart';
@@ -7,6 +8,7 @@ class SocketService {
   final StorageService _storageService;
   bool _isConnected = false;
   String? _currentRideId;
+  Timer? _heartbeatTimer;
 
   SocketService(this._storageService);
 
@@ -37,7 +39,7 @@ class SocketService {
     _socket = IO.io(
       'https://api.aynalmassar.com',
       IO.OptionBuilder()
-          .setTransports(['websocket'])
+          .setTransports(['websocket', 'polling'])
           .setAuth({'token': token ?? ''})
           .enableAutoConnect()
           .enableReconnection()
@@ -51,6 +53,7 @@ class SocketService {
 
     _socket!.onConnect((_) {
       _isConnected = true;
+      _startHeartbeat();
       debugPrint('[Socket] Connected to server');
       if (userId != null && userId.isNotEmpty) {
         authenticate(userId);
@@ -58,6 +61,8 @@ class SocketService {
     });
 
     _socket!.onReconnect((_) {
+      _isConnected = true;
+      _startHeartbeat();
       debugPrint('[Socket] Reconnected');
       if (userId != null && userId.isNotEmpty) {
         authenticate(userId);
@@ -122,6 +127,7 @@ class SocketService {
 
     _socket!.onDisconnect((_) {
       _isConnected = false;
+      _stopHeartbeat();
       debugPrint('[Socket] Disconnected from server');
     });
 
@@ -201,7 +207,30 @@ class SocketService {
     });
   }
 
+  void _startHeartbeat() {
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+      if (_socket != null && _socket!.connected) {
+        _socket!.emit('ping_keepalive', {
+          'ts': DateTime.now().millisecondsSinceEpoch,
+        });
+      }
+    });
+  }
+
+  void _stopHeartbeat() {
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+  }
+
+  void ensureConnected() {
+    if (_socket == null || !_socket!.connected) {
+      connect();
+    }
+  }
+
   void disconnect() {
+    _stopHeartbeat();
     _currentRideId = null;
     _socket?.disconnect();
     _isConnected = false;

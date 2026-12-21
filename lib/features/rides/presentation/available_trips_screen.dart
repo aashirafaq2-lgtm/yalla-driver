@@ -364,6 +364,7 @@ class _AvailableTripsScreenState extends State<AvailableTripsScreen> {
       }
       setState(() {
         trip['status'] = 'REJECTED';
+        _tripsList.removeWhere((t) => t['id'] == trip['id']);
       });
 
       Navigator.push(

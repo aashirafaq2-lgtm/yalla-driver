@@ -15,6 +15,7 @@ const Map<String, Map<String, String>> _notifTranslations = {
   'en': {
     'new_ride':            'New Ride Request!!',
     'new_parcel':          'New Parcel Request!!',
+    'manual_assigned':     'New Assigned Trip!!',
     'ride_cancelled':      'Ride Cancelled',
     'ride_cancelled_body': 'The passenger has cancelled this ride.',
     'upcoming_ride':       'Upcoming Scheduled Ride',
@@ -27,6 +28,7 @@ const Map<String, Map<String, String>> _notifTranslations = {
   'ar': {
     'new_ride':            'طلب رحلة جديد!!',
     'new_parcel':          'طلب طرد جديد!!',
+    'manual_assigned':     'تم تخصيص رحلة جديدة لك!!',
     'ride_cancelled':      'تم إلغاء الرحلة',
     'ride_cancelled_body': 'قام الراكب بإلغاء هذه الرحلة.',
     'upcoming_ride':       'رحلة مجدولة قادمة',
@@ -52,12 +54,16 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     // Only show a local notification for data-only FCM messages.
     // If the FCM payload has a notification field, the OS already displays it.
     if (message.notification == null &&
-        (type == 'NEW_RIDE_REQUEST' || type == 'NEW_PARCEL_REQUEST')) {
+        (type == 'NEW_RIDE_REQUEST' ||
+            type == 'NEW_PARCEL_REQUEST' ||
+            type == 'MANUAL_REQUEST_ASSIGNED')) {
       const storage = FlutterSecureStorage();
       final lang = await storage.read(key: 'driver_language_code') ?? 'ar';
 
-      final title = _getNotifText(
-          type == 'NEW_RIDE_REQUEST' ? 'new_ride' : 'new_parcel', lang);
+      final String key = type == 'NEW_PARCEL_REQUEST'
+          ? 'new_parcel'
+          : (type == 'MANUAL_REQUEST_ASSIGNED' ? 'manual_assigned' : 'new_ride');
+      final title = _getNotifText(key, lang);
 
       // Backend sends pickupName/dropName for rides, pickupRegion/dropRegion for parcels.
       // notifBody is a pre-formatted fallback from the backend.
@@ -74,7 +80,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
         iOS: DarwinInitializationSettings(),
       ));
       await plugin.show(
-        type == 'NEW_RIDE_REQUEST' ? 1001 : 1002,
+        type == 'NEW_PARCEL_REQUEST' ? 1002 : 1001,
         title,
         body,
         const NotificationDetails(
@@ -85,11 +91,14 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
             priority: Priority.max,
             playSound: true,
             enableVibration: true,
+            fullScreenIntent: true,
+            category: AndroidNotificationCategory.call,
           ),
           iOS: DarwinNotificationDetails(
             presentAlert: true,
             presentBadge: true,
             presentSound: true,
+            interruptionLevel: InterruptionLevel.timeSensitive,
           ),
         ),
         payload: jsonEncode(data),
@@ -270,7 +279,8 @@ class NotificationService {
         );
 
         FirebaseMessaging.onMessageOpenedApp.listen((message) {
-          if (['NEW_RIDE_REQUEST', 'NEW_PARCEL_REQUEST'].contains(message.data['type'])) {
+          if (['NEW_RIDE_REQUEST', 'NEW_PARCEL_REQUEST', 'MANUAL_REQUEST_ASSIGNED']
+              .contains(message.data['type'])) {
             _pendingRideRequest = Map<String, dynamic>.from(message.data);
           }
         });
@@ -278,7 +288,8 @@ class NotificationService {
           const Duration(seconds: 3),
           onTimeout: () => null,
         );
-        if (['NEW_RIDE_REQUEST', 'NEW_PARCEL_REQUEST'].contains(initialMessage?.data['type'])) {
+        if (['NEW_RIDE_REQUEST', 'NEW_PARCEL_REQUEST', 'MANUAL_REQUEST_ASSIGNED']
+            .contains(initialMessage?.data['type'])) {
           _pendingRideRequest = Map<String, dynamic>.from(initialMessage!.data);
         }
 
@@ -319,15 +330,42 @@ class NotificationService {
           final data = message.data;
           final type = data['type']?.toString();
 
-          // Foreground socket listeners show request sheets for rides and parcels.
-          final isLiveRequest = ['NEW_RIDE_REQUEST', 'NEW_PARCEL_REQUEST'].contains(type);
-          if (notification != null && !isLiveRequest) {
+          // Fire immediate high-priority alert in foreground too so requests are never missed
+          // even if the socket briefly drops.
+          final isLiveRequest = [
+            'NEW_RIDE_REQUEST',
+            'NEW_PARCEL_REQUEST',
+            'MANUAL_REQUEST_ASSIGNED'
+          ].contains(type);
+          if (isLiveRequest) {
+            final String title = notification?.title ??
+                data['notifTitle']?.toString() ??
+                _nt(type == 'NEW_PARCEL_REQUEST'
+                    ? 'new_parcel'
+                    : (type == 'MANUAL_REQUEST_ASSIGNED'
+                        ? 'manual_assigned'
+                        : 'new_ride'));
+            final String body = notification?.body ??
+                data['notifBody']?.toString() ??
+                '';
+            showNotification(
+              id: type == 'NEW_PARCEL_REQUEST' ? idParcelRequest : idRideRequest,
+              title: title,
+              body: body,
+              channelId: channelRideRequests,
+              payload: jsonEncode(data),
+            );
+          } else if (notification != null ||
+              data['notifTitle'] != null ||
+              data['notifBody'] != null) {
             final String title = type == 'RIDE_CANCELLED'
                 ? _nt('ride_cancelled')
-                : (notification.title ?? _nt('yalla_driver'));
+                : (notification?.title ??
+                    data['notifTitle']?.toString() ??
+                    _nt('yalla_driver'));
             final String body = type == 'RIDE_CANCELLED'
                 ? _nt('ride_cancelled_body')
-                : (notification.body ?? '');
+                : (notification?.body ?? data['notifBody']?.toString() ?? '');
             showNotification(
               id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
               title: title,
