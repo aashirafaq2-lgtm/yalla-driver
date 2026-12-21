@@ -9,9 +9,8 @@ workflows:
       flutter: stable
       xcode: latest
       cocoapods: default
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.hamakhorshed.yallaDriver
+      vars:
+        BUNDLE_ID: "com.hamakhorshed.yallaDriver"
     scripts:
       - name: Get Flutter packages
         script: |
@@ -19,31 +18,19 @@ workflows:
       - name: Install CocoaPods
         script: |
           find . -name "Podfile" -execdir pod install \;
+      - name: Set up code signing
+        script: |
+          keychain initialize
+          openssl genrsa -out /tmp/cert_key.pem 2048
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create \
+            --certificate-key=@file:/tmp/cert_key.pem
+          keychain add-certificates
+          xcode-project use-profiles
       - name: Build Flutter IPA
         script: |
-          # Create ExportOptions.plist manually
-          cat > /tmp/ExportOptions.plist << 'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key>
-            <string>app-store</string>
-            <key>teamID</key>
-            <string>585FVS6NFQ</string>
-            <key>uploadSymbols</key>
-            <true/>
-            <key>compileBitcode</key>
-            <false/>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>com.hamakhorshed.yallaDriver</key>
-              <string>Yalla - Driver</string>
-            </dict>
-          </dict>
-          </plist>
-          EOF
-          flutter build ipa --release --build-name=2.3.6 --build-number=32 --export-options-plist=/tmp/ExportOptions.plist
+          flutter build ipa --release --build-name=2.3.6 --build-number=32 --export-options-plist=/Users/builder/export_options.plist
     publishing:
       app_store_connect:
         auth: integration
