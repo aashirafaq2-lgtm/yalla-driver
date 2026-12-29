@@ -96,8 +96,7 @@ void main() async {
     // Notifications, FCM token, and deferred link resolution run after initial delay
     unawaited(Future<void>.delayed(const Duration(seconds: 2), () async {
       try {
-        await NotificationService.initialize(apiService, storageService)
-            .timeout(const Duration(seconds: 10));
+        await NotificationService.initialize(apiService, storageService);
       } catch (e) {
         debugPrint('[Startup] Notification init deferred: $e');
       }

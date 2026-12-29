@@ -17,7 +17,7 @@ workflows:
           flutter packages pub get
       - name: Build Flutter iOS (no-codesign)
         script: |
-          flutter build ios --release --no-codesign --build-name=2.3.6 --build-number=32
+          flutter build ios --release --no-codesign --build-name=2.3.7 --build-number=33
       - name: Set up code signing
         script: |
           keychain initialize

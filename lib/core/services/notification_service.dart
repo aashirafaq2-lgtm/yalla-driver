@@ -115,6 +115,9 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   static bool _initialized = false;
+  static bool _tokenRefreshBound = false;
+  static ApiService? _apiService;
+  static StorageService? _storageService;
   static Map<String, dynamic>? _pendingRideRequest;
 
   // Language tracking — kept in sync with DriverLocaleProvider
@@ -144,6 +147,8 @@ class NotificationService {
 
   static Future<void> initialize(
       [ApiService? apiService, StorageService? storageService]) async {
+    if (apiService != null) _apiService = apiService;
+    if (storageService != null) _storageService = storageService;
     if (_initialized) return;
 
     // Load the driver's saved language preference
@@ -253,9 +258,11 @@ class NotificationService {
     // Safely Initialize Firebase & FCM for Driver
     try {
       if (!kIsWeb) {
-        await Firebase.initializeApp().timeout(
-          const Duration(seconds: 4),
-        );
+        if (Firebase.apps.isEmpty) {
+          await Firebase.initializeApp().timeout(
+            const Duration(seconds: 6),
+          );
+        }
         FirebaseMessaging.onBackgroundMessage(
             _firebaseMessagingBackgroundHandler);
 
@@ -265,7 +272,8 @@ class NotificationService {
             alert: true,
             badge: true,
             sound: true,
-          ).timeout(const Duration(seconds: 4));
+            provisional: false,
+          );
         } catch (e) {
           debugPrint('[NotificationService] Notification permission request error: $e');
         }
@@ -293,35 +301,19 @@ class NotificationService {
           _pendingRideRequest = Map<String, dynamic>.from(initialMessage!.data);
         }
 
-        final fcmToken = await messaging.getToken().timeout(
-          const Duration(seconds: 4),
-          onTimeout: () => null,
-        );
+        _bindTokenRefreshListener();
+
+        final fcmToken = await _fetchFcmToken();
         debugPrint('[FCM] Driver Device Token: $fcmToken');
 
-        if (fcmToken != null &&
-            apiService != null &&
-            storageService != null) {
-          final authToken = await storageService.getToken();
+        if (fcmToken != null && _apiService != null && _storageService != null) {
+          final authToken = await _storageService!.getToken();
           if (authToken != null && authToken.isNotEmpty) {
             try {
-              await apiService.updateFcmToken(fcmToken, authToken);
+              await _apiService!.updateFcmToken(fcmToken, authToken);
             } catch (_) {}
           }
         }
-
-        // Listen for token refreshes
-        messaging.onTokenRefresh.listen((newToken) async {
-          debugPrint('[FCM] Driver Token Refreshed: $newToken');
-          if (apiService != null && storageService != null) {
-            final authToken = await storageService.getToken();
-            if (authToken != null && authToken.isNotEmpty) {
-              try {
-                await apiService.updateFcmToken(newToken, authToken);
-              } catch (_) {}
-            }
-          }
-        });
 
         // Handle FCM messages in foreground
         FirebaseMessaging.onMessage.listen((RemoteMessage message) {
@@ -329,6 +321,12 @@ class NotificationService {
           final notification = message.notification;
           final data = message.data;
           final type = data['type']?.toString();
+
+          // On iOS, messages with a notification payload are already displayed natively
+          // by UNUserNotificationCenter + setForegroundNotificationPresentationOptions.
+          if (defaultTargetPlatform == TargetPlatform.iOS && notification != null) {
+            return;
+          }
 
           // Fire immediate high-priority alert in foreground too so requests are never missed
           // even if the socket briefly drops.
@@ -380,11 +378,58 @@ class NotificationService {
     }
   }
 
+  static void _bindTokenRefreshListener() {
+    if (_tokenRefreshBound || kIsWeb) return;
+    _tokenRefreshBound = true;
+    FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
+      debugPrint('[FCM] Driver Token Refreshed: $newToken');
+      if (_apiService != null && _storageService != null) {
+        final authToken = await _storageService!.getToken();
+        if (authToken != null && authToken.isNotEmpty) {
+          try {
+            await _apiService!.updateFcmToken(newToken, authToken);
+          } catch (_) {}
+        }
+      }
+    });
+  }
+
+  static Future<String?> _fetchFcmToken() async {
+    if (kIsWeb) return null;
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp().timeout(const Duration(seconds: 6));
+    }
+    final messaging = FirebaseMessaging.instance;
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+        provisional: false,
+      );
+      for (int i = 0; i < 20; i++) {
+        final apns = await messaging.getAPNSToken().catchError((_) => null);
+        if (apns != null && apns.isNotEmpty) {
+          debugPrint('[FCM] Driver iOS APNs token ready (attempt ${i + 1})');
+          break;
+        }
+        await Future.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    return await messaging.getToken().timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => null,
+    );
+  }
+
   static Future<void> syncDeviceToken(ApiService apiService, String authToken) async {
+    _apiService = apiService;
     try {
-      final token = await FirebaseMessaging.instance.getToken();
+      _bindTokenRefreshListener();
+      final token = await _fetchFcmToken();
       if (token != null && token.isNotEmpty) {
         await apiService.updateFcmToken(token, authToken);
+        debugPrint('[FCM] Driver token synced with backend');
       }
     } catch (e) {
       debugPrint('[FCM] Driver token registration failed: $e');
