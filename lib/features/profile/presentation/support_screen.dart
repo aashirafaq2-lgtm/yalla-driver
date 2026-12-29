@@ -1,10 +1,98 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/providers/driver_locale_provider.dart';
 
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
+
+  static const String _supportPhoneDisplay = '07745892969';
+  static const String _supportPhoneIntl = '+9647745892969';
+  static const String _supportWhatsappDigits = '9647745892969';
+  static const String _supportEmail = 'support@yalla.app';
+
+  Future<void> _openWhatsApp(BuildContext context, bool isArabic) async {
+    final msg = isArabic
+        ? 'مرحباً، أنا سائق في تطبيق يلا وأحتاج إلى مساعدة.'
+        : 'Hello, I am a Yalla Driver and need assistance.';
+    final waWebUri = Uri.parse(
+      'https://wa.me/$_supportWhatsappDigits?text=${Uri.encodeComponent(msg)}',
+    );
+    final waAppUri = Uri.parse(
+      'whatsapp://send?phone=$_supportWhatsappDigits&text=${Uri.encodeComponent(msg)}',
+    );
+
+    try {
+      if (await canLaunchUrl(waAppUri)) {
+        await launchUrl(waAppUri, mode: LaunchMode.externalApplication);
+        return;
+      }
+      if (await launchUrl(waWebUri, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isArabic
+                ? 'تعذر فتح واتساب. الرقم: $_supportPhoneDisplay'
+                : 'Could not open WhatsApp. Number: $_supportPhoneDisplay',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _callSupport(BuildContext context, bool isArabic) async {
+    final telUri = Uri(scheme: 'tel', path: _supportPhoneIntl);
+    try {
+      if (await launchUrl(telUri, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isArabic
+                ? 'رقم الدعم: $_supportPhoneDisplay'
+                : 'Support number: $_supportPhoneDisplay',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _emailSupport(BuildContext context, bool isArabic) async {
+    final mailUri = Uri(
+      scheme: 'mailto',
+      path: _supportEmail,
+      queryParameters: {
+        'subject': isArabic ? 'دعم السائقين - تطبيق يلا' : 'Yalla Driver Support',
+      },
+    );
+    try {
+      if (await launchUrl(mailUri, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isArabic
+                ? 'البريد الإلكتروني للدعم: $_supportEmail'
+                : 'Support email: $_supportEmail',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,12 +120,12 @@ class SupportScreen extends StatelessWidget {
       ),
       body: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             children: [
-              const Icon(Icons.support_agent, size: 100, color: AppColors.primaryOrange),
-              const SizedBox(height: 20),
+              const Icon(Icons.support_agent, size: 96, color: AppColors.primaryOrange),
+              const SizedBox(height: 18),
               Text(
                 isArabic ? 'كيف يمكننا مساعدتك؟' : 'How can we help you?',
                 style: TextStyle(
@@ -49,41 +137,55 @@ class SupportScreen extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 isArabic
-                    ? 'فريقنا متاح على مدار الساعة لمساعدتك في أي مشكلة أو استفسار.'
-                    : 'Our team is available 24/7 to assist you with any issues or questions.',
+                    ? 'فريقنا متاح على مدار الساعة لمساعدتك عبر واتساب أو الاتصال المباشر.'
+                    : 'Our team is available 24/7 to assist you via WhatsApp or direct call.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.grey,
-                  fontSize: 16,
+                  fontSize: 15,
                   fontFamily: isArabic ? 'NotoKufiArabic' : null,
                 ),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 32),
+
+              // Primary WhatsApp Support
               _buildSupportOption(
                 context,
-                Icons.chat_bubble_outline,
-                isArabic ? 'دردشة مباشرة' : 'Live Chat',
-                isArabic ? 'ابدأ محادثة الآن' : 'Start a conversation now',
+                Icons.chat_rounded,
+                isArabic ? 'تواصل عبر واتساب' : 'WhatsApp Support',
+                isArabic
+                    ? '$_supportPhoneDisplay · رد فوري 24/7'
+                    : '$_supportPhoneDisplay · Instant 24/7 Support',
+                iconColor: const Color(0xFF25D366),
+                borderColor: const Color(0xFF25D366).withOpacity(0.45),
                 isArabic: isArabic,
-                onTap: () => Navigator.pushNamed(context, '/chat'),
+                onTap: () => _openWhatsApp(context, isArabic),
               ),
               const SizedBox(height: 15),
+
+              // Direct Call Support
               _buildSupportOption(
                 context,
                 Icons.phone_outlined,
-                isArabic ? 'مركز الاتصال' : 'Call Center',
-                isArabic ? 'تحدث مع وكيل مباشرةً' : 'Talk to an agent directly',
+                isArabic ? 'مركز الاتصال' : 'Call Support',
+                '+964 774 589 2969',
+                iconColor: AppColors.primaryOrange,
+                borderColor: Colors.black.withOpacity(0.08),
                 isArabic: isArabic,
-                onTap: () => _showCallDialog(context, isArabic),
+                onTap: () => _callSupport(context, isArabic),
               ),
               const SizedBox(height: 15),
+
+              // Email Support
               _buildSupportOption(
                 context,
                 Icons.email_outlined,
                 isArabic ? 'دعم البريد الإلكتروني' : 'Email Support',
-                isArabic ? 'أرسل لنا ملاحظاتك' : 'Send us your feedback',
+                _supportEmail,
+                iconColor: AppColors.primaryOrange,
+                borderColor: Colors.black.withOpacity(0.08),
                 isArabic: isArabic,
-                onTap: () => _showEmailDialog(context, isArabic),
+                onTap: () => _emailSupport(context, isArabic),
               ),
             ],
           ),
@@ -97,6 +199,8 @@ class SupportScreen extends StatelessWidget {
     IconData icon,
     String title,
     String subtitle, {
+    required Color iconColor,
+    required Color borderColor,
     required bool isArabic,
     required VoidCallback onTap,
   }) {
@@ -104,13 +208,24 @@ class SupportScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.black.withOpacity(0.08)),
+        border: Border.all(color: borderColor, width: 1.2),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: ListTile(
-        leading: Icon(icon, color: AppColors.primaryOrange, size: 28),
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: iconColor.withOpacity(0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: iconColor, size: 24),
+        ),
         title: Text(
           title,
           style: TextStyle(
@@ -120,91 +235,11 @@ class SupportScreen extends StatelessWidget {
         ),
         subtitle: Text(
           subtitle,
+          textDirection: TextDirection.ltr,
           style: TextStyle(fontFamily: isArabic ? 'NotoKufiArabic' : null),
         ),
         trailing: Icon(isArabic ? Icons.chevron_left : Icons.chevron_right),
         onTap: onTap,
-      ),
-    );
-  }
-
-  void _showCallDialog(BuildContext context, bool isArabic) {
-    showDialog(
-      context: context,
-      builder: (context) => Directionality(
-        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.phone_in_talk, color: Colors.green, size: 60),
-              const SizedBox(height: 20),
-              Text(
-                isArabic ? 'جارٍ الاتصال بالدعم...' : 'Calling Support...',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: isArabic ? 'NotoKufiArabic' : null,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text('+964 770 123 4567', style: TextStyle(color: Colors.grey)),
-              const SizedBox(height: 25),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                  minimumSize: const Size(150, 45),
-                ),
-                child: Text(
-                  isArabic ? 'إنهاء المكالمة' : 'End Call',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: isArabic ? 'NotoKufiArabic' : null,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showEmailDialog(BuildContext context, bool isArabic) {
-    showDialog(
-      context: context,
-      builder: (context) => Directionality(
-        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(
-            isArabic ? 'دعم البريد الإلكتروني' : 'Email Support',
-            style: TextStyle(fontFamily: isArabic ? 'NotoKufiArabic' : null),
-          ),
-          content: Text(
-            isArabic
-                ? 'سيتم فتح تطبيق البريد لإرسال رسالة إلى support@yallataxi.com'
-                : 'Opening your email app to send a message to support@yallataxi.com',
-            style: TextStyle(fontFamily: isArabic ? 'NotoKufiArabic' : null),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(
-                isArabic ? 'تأكيد' : 'Confirm',
-                style: TextStyle(
-                  color: AppColors.primaryOrange,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: isArabic ? 'NotoKufiArabic' : null,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
