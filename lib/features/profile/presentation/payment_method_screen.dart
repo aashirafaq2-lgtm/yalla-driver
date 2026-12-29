@@ -5,8 +5,21 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/providers/driver_locale_provider.dart';
 
-class PaymentMethodScreen extends StatelessWidget {
+class PaymentMethodScreen extends StatefulWidget {
   const PaymentMethodScreen({super.key});
+
+  @override
+  State<PaymentMethodScreen> createState() => _PaymentMethodScreenState();
+}
+
+class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<AuthProvider>(context, listen: false).loadProfile();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +40,12 @@ class PaymentMethodScreen extends StatelessWidget {
           ),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh, color: AppColors.primaryOrange),
+            onPressed: () => auth.loadProfile(),
+          ),
+        ],
         centerTitle: true,
         title: Text(
           locale.tr('payment_method'),
@@ -40,7 +59,10 @@ class PaymentMethodScreen extends StatelessWidget {
       ),
       body: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-        child: SingleChildScrollView(
+        child: RefreshIndicator(
+          onRefresh: () => auth.loadProfile(),
+          child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,6 +273,7 @@ class PaymentMethodScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     ),
   );

@@ -116,6 +116,13 @@ class ApiService {
     );
   }
 
+  Future<Response> topUpWallet(String code, String token) async {
+    return await dio.post('/user/wallet/topup',
+      data: {'code': code},
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+  }
+
   // History
   Future<Response> getHistory(String token) async {
     return await dio.get('/user/history', 

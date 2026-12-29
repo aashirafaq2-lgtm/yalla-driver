@@ -1,11 +1,88 @@
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
+import 'package:dio/dio.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/providers/driver_locale_provider.dart';
+import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/network/api_service.dart';
+import '../../../../core/services/storage_service.dart';
 
-class CardCodeScreen extends StatelessWidget {
+class CardCodeScreen extends StatefulWidget {
   const CardCodeScreen({super.key});
+
+  @override
+  State<CardCodeScreen> createState() => _CardCodeScreenState();
+}
+
+class _CardCodeScreenState extends State<CardCodeScreen> {
+  final TextEditingController _codeController = TextEditingController();
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _redeemCard() async {
+    final locale = Provider.of<DriverLocaleProvider>(context, listen: false);
+    final isArabic = locale.isArabic;
+    final code = _codeController.text.trim().toUpperCase();
+
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(isArabic ? 'يرجى إدخال رمز البطاقة' : 'Please enter the card code'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      final api = Provider.of<ApiService>(context, listen: false);
+      final storage = Provider.of<StorageService>(context, listen: false);
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      final token = await storage.getToken();
+
+      if (token == null || token.isEmpty) {
+        throw Exception(isArabic ? 'يرجى تسجيل الدخول مجدداً' : 'Please sign in again');
+      }
+
+      final res = await api.topUpWallet(code, token);
+      final num? addedAmount = res.data?['amount'] as num?;
+      await auth.loadProfile();
+
+      if (mounted) {
+        Navigator.pushReplacementNamed(
+          context,
+          '/card_success',
+          arguments: {'amount': addedAmount?.toDouble()},
+        );
+      }
+    } on DioException catch (e) {
+      final msg = e.response?.data?['error']?.toString() ??
+          (isArabic ? 'رمز البطاقة غير صالح أو مستخدم مسبقاً' : 'Invalid or already used card code');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(isArabic ? 'تعذر شحن البطاقة، حاول مجدداً' : 'Could not redeem card: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +144,9 @@ class CardCodeScreen extends StatelessWidget {
                     border: Border.all(color: Colors.black12),
                   ),
                   child: TextField(
+                    controller: _codeController,
                     textDirection: TextDirection.ltr,
+                    textCapitalization: TextCapitalization.characters,
                     decoration: InputDecoration(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                       border: InputBorder.none,
@@ -90,21 +169,27 @@ class CardCodeScreen extends StatelessWidget {
                   width: double.infinity,
                   height: 54,
                   child: ElevatedButton(
-                    onPressed: () => Navigator.pushNamed(context, '/card_success'),
+                    onPressed: _isLoading ? null : _redeemCard,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryOrange,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: Text(
-                      isArabic ? 'تطبيق' : 'Apply',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: isArabic ? 'NotoKufiArabic' : null,
-                      ),
-                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                          )
+                        : Text(
+                            isArabic ? 'تطبيق' : 'Apply',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: isArabic ? 'NotoKufiArabic' : null,
+                            ),
+                          ),
                   ),
                 ),
               ),

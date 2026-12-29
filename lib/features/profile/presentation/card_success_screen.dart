@@ -12,6 +12,14 @@ class CardSuccessScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final locale = Provider.of<DriverLocaleProvider>(context);
     final isArabic = locale.isArabic;
+    final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    final num? rawAmount = args?['amount'] as num?;
+    final String formattedAmount = rawAmount != null
+        ? rawAmount.toInt().toString().replaceAllMapped(
+            RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+            (Match m) => '${m[1]},',
+          )
+        : '';
 
     return Scaffold(
       backgroundColor: AppColors.primaryOrange,
@@ -39,8 +47,12 @@ class CardSuccessScreen extends StatelessWidget {
                         // Message
                         Text(
                           isArabic
-                              ? 'تم إضافة بطاقة الكود بنجاح\nوتمت إضافة ٥٬٠٠٠ دينار\nإلى محفظتك'
-                              : 'Your code card has been\nsuccessfully added 5,000 IQD\nto your wallet',
+                              ? (formattedAmount.isNotEmpty
+                                  ? 'تم تفعيل البطاقة بنجاح\nوتمت إضافة $formattedAmount دينار\nإلى محفظتك'
+                                  : 'تم تفعيل البطاقة بنجاح\nوتمت إضافة الرصيد\nإلى محفظتك')
+                              : (formattedAmount.isNotEmpty
+                                  ? 'Your code card has been\nsuccessfully added $formattedAmount IQD\nto your wallet'
+                                  : 'Your code card has been\nsuccessfully added\nto your wallet'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 17,
