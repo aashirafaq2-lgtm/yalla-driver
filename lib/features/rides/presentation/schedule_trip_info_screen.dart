@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
+import '../../../core/providers/driver_locale_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/network/api_service.dart';
 import '../../../core/services/storage_service.dart';
@@ -281,6 +282,9 @@ class _ScheduleTripInfoScreenState extends State<ScheduleTripInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final locale = Provider.of<DriverLocaleProvider>(context);
+    final isArabic = locale.isArabic;
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -347,15 +351,147 @@ class _ScheduleTripInfoScreenState extends State<ScheduleTripInfoScreen> {
                 ),
                 child: Column(
                   children: [
-                    // Route Row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    // Stacked From / To Governorate Selector (matches Find a Trip style)
+                    Stack(
+                      alignment: Alignment.centerLeft,
                       children: [
-                        _buildCityChip(_fromCity, onTap: () => _pickCity(true)),
-                        const SizedBox(width: 8),
-                        Expanded(child: _buildRouteArrow()),
-                        const SizedBox(width: 8),
-                        _buildCityChip(_toCity, onTap: () => _pickCity(false)),
+                        Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: Colors.black.withOpacity(0.08)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.location_on, color: Color(0xFFFF6B00), size: 24),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          isArabic ? 'من (محافظة الانطلاق)' : 'From (Departure Governorate)',
+                                          style: TextStyle(fontSize: 12, color: Colors.black54, fontFamily: isArabic ? 'NotoKufiArabic' : null),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(color: Colors.black.withOpacity(0.08)),
+                                          ),
+                                          child: DropdownButtonHideUnderline(
+                                            child: DropdownButton<String>(
+                                              value: _iraqiCities.contains(_fromCity) ? _fromCity : _iraqiCities.first,
+                                              isExpanded: true,
+                                              icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 20),
+                                              style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 15),
+                                              onChanged: (val) {
+                                                if (val != null) setState(() => _fromCity = val);
+                                              },
+                                              items: _iraqiCities.map<DropdownMenuItem<String>>((String city) {
+                                                return DropdownMenuItem<String>(
+                                                  value: city,
+                                                  child: Text(
+                                                    isArabic ? (_cityArabicMap[city] ?? city) : city,
+                                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87, fontFamily: isArabic ? 'NotoKufiArabic' : null),
+                                                  ),
+                                                );
+                                              }).toList(),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: Colors.black.withOpacity(0.08)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.location_on, color: Color(0xFFE53935), size: 24),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          isArabic ? 'إلى (محافظة الوصول)' : 'To (Arrival Governorate)',
+                                          style: TextStyle(fontSize: 12, color: Colors.black54, fontFamily: isArabic ? 'NotoKufiArabic' : null),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(color: Colors.black.withOpacity(0.08)),
+                                          ),
+                                          child: DropdownButtonHideUnderline(
+                                            child: DropdownButton<String>(
+                                              value: _iraqiCities.contains(_toCity) ? _toCity : _iraqiCities.last,
+                                              isExpanded: true,
+                                              icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 20),
+                                              style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 15),
+                                              onChanged: (val) {
+                                                if (val != null) setState(() => _toCity = val);
+                                              },
+                                              items: _iraqiCities.map<DropdownMenuItem<String>>((String city) {
+                                                return DropdownMenuItem<String>(
+                                                  value: city,
+                                                  child: Text(
+                                                    isArabic ? (_cityArabicMap[city] ?? city) : city,
+                                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87, fontFamily: isArabic ? 'NotoKufiArabic' : null),
+                                                  ),
+                                                );
+                                              }).toList(),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Positioned(
+                          right: isArabic ? null : 14,
+                          left: isArabic ? 14 : null,
+                          child: GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                final tmp = _fromCity;
+                                _fromCity = _toCity;
+                                _toCity = tmp;
+                              });
+                            },
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: const Color(0xFFFF6B00).withOpacity(0.35)),
+                                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 8)],
+                              ),
+                              child: const Icon(Icons.swap_vert_rounded, color: Color(0xFFFF6B00), size: 22),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 32),
