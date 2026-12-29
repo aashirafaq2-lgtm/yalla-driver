@@ -34,22 +34,46 @@ class _SignUpPersonalScreenState extends State<SignUpPersonalScreen> {
 
   final ImagePicker _picker = ImagePicker();
 
-  final List<String> _cities = ['Kirkuk', 'Baghdad', 'Erbil', 'Basra', 'Karbala', 'Najaf', 'Duhok', 'Sulaymaniyah'];
+  final List<String> _cities = [
+    'Baghdad',
+    'Kirkuk',
+    'Erbil',
+    'Basra',
+    'Sulaymaniyah',
+    'Mosul',
+    'Najaf',
+    'Karbala',
+    'Duhok',
+    'Anbar',
+    'Babylon',
+    'Diyala',
+    'Wasit',
+    'Saladin',
+    'Maysan',
+    'Dhi Qar',
+    'Muthanna',
+    'Qadisiyyah',
+  ];
 
   static const Map<String, String> _cityArabicMap = {
-    'Kirkuk': 'كركوك',
     'Baghdad': 'بغداد',
+    'Kirkuk': 'كركوك',
     'Erbil': 'أربيل',
     'Basra': 'البصرة',
-    'Karbala': 'كربلاء',
-    'Najaf': 'النجف',
-    'Duhok': 'دهوك',
     'Sulaymaniyah': 'السليمانية',
+    'Mosul': 'الموصل (نينوى)',
+    'Najaf': 'النجف',
+    'Karbala': 'كربلاء',
+    'Duhok': 'دهوك',
     'Anbar': 'الأنبار',
     'Babylon': 'بابل',
+    'Diyala': 'ديالى',
     'Wasit': 'واسط',
     'Saladin': 'صلاح الدين',
-    'Diyala': 'ديالى',
+    'Maysan': 'ميسان',
+    'Dhi Qar': 'ذي قار',
+    'Muthanna': 'المثنى',
+    'Qadisiyyah': 'القادسية',
   };
 
   String _getCityName(String city, bool isArabic) => isArabic ? (_cityArabicMap[city] ?? city) : city;
@@ -58,37 +82,48 @@ class _SignUpPersonalScreenState extends State<SignUpPersonalScreen> {
     final locale = Provider.of<DriverLocaleProvider>(context, listen: false);
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) {
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(locale.tr('select_governorate'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 15),
-              Expanded(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _cities.length,
-                  itemBuilder: (context, index) {
-                    return ListTile(
-                      title: Center(child: Text(_getCityName(_cities[index], locale.isArabic), style: TextStyle(fontWeight: FontWeight.bold, fontFamily: locale.isArabic ? 'NotoKufiArabic' : null))),
-                      onTap: () {
-                        setState(() {
-                          if (isFrom) {
-                            _selectedFrom = _cities[index];
-                          } else {
-                            _selectedTo = _cities[index];
-                          }
-                        });
-                        Navigator.pop(context);
-                      },
-                    );
-                  },
+        return SizedBox(
+          height: MediaQuery.of(context).size.height * 0.65,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Column(
+              children: [
+                Text(locale.tr('select_governorate'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 15),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: _cities.length,
+                    separatorBuilder: (_, __) => Divider(height: 1, color: Colors.black.withOpacity(0.06)),
+                    itemBuilder: (context, index) {
+                      return ListTile(
+                        title: Center(
+                          child: Text(
+                            _getCityName(_cities[index], locale.isArabic),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontFamily: locale.isArabic ? 'NotoKufiArabic' : null,
+                            ),
+                          ),
+                        ),
+                        onTap: () {
+                          setState(() {
+                            if (isFrom) {
+                              _selectedFrom = _cities[index];
+                            } else {
+                              _selectedTo = _cities[index];
+                            }
+                          });
+                          Navigator.pop(context);
+                        },
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
